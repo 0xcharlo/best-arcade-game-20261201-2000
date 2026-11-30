@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EMBER CORE — Defend the Last Spark</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #050712; }
+  body { display: flex; align-items: center; justify-content: center; }
+  #game {
+    display: block;
+    width: min(100vw, calc(100vh * 1280 / 480));
+    height: auto;
+    aspect-ratio: 1280 / 480;
+    background: #0b1026;
+    cursor: crosshair;
+  }
+  /* Read aloud, never shown: the status line screen readers announce. */
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>
+</head>
+<body>
+<canvas id="game" width="1280" height="480" aria-label="EMBER CORE: fly the Warden, defend the Core from the Cinders, catch falling embers"></canvas>
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
