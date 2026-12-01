@@ -116,6 +116,8 @@ function shotPlay(state) {
   spawnShard(state, 560, 320);
   playForward(state, 1.4);
   // A live chain on the HUD, so the shot shows the streak meter at work.
+  // The values are staged after the play-forward, so the meter is up
+  // exactly when the frame is captured.
   state.chain = 4;
   state.chainTimer = 1.2;
   state.bestChain = 6;

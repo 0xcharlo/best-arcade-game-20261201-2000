@@ -105,7 +105,7 @@ export function createSoundBank() {
       tone({ freq: 160, freqEnd: 45, type: 'sine', dur: 0.18, vol: 0.22 });
     },
     // A splitter cracking open: a sharp snap, then two rising pings
-    // as the splinters hatch.
+    // as the splinters hatch - one ping per splinter.
     split() {
       noise({ dur: 0.1, vol: 0.2, freq: 1800 });
       tone({ freq: 520, freqEnd: 780, type: 'sine', dur: 0.1, vol: 0.14, when: 0.05 });

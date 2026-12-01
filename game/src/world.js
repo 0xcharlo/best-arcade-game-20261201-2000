@@ -106,6 +106,8 @@ export function comboMultiplier(state) {
 
 /** Bonus points for a chained kill: CHAIN_BONUS per link, capped. */
 export function chainBonusFor(chain) {
+  // The first kill of a chain pays no bonus - the bonus rewards keeping
+  // the streak alive, so it starts on the second link.
   if (chain < 2) return 0;
   return Math.min(CHAIN_BONUS_MAX, CHAIN_BONUS * (chain - 1));
 }
@@ -223,8 +225,10 @@ function spawnNextHostile(state) {
  *  clear and can be shot down for points, same as any other kind. The
  *  offsets are fixed, so the split is the same for a given world state. */
 export function spawnSplinters(state, x, y) {
-  const offsets = [-18, 18];
-  for (const dx of offsets) {
+  // Fixed hatch offsets, one splinter per side, so the split is the same
+  // for a given world state and never depends on the random stream.
+  const hatchOffsets = [-18, 18];
+  for (const dx of hatchOffsets) {
     spawnEnemyAt(state, 'splinter', x + dx, y);
   }
   state.sfx.split();
@@ -280,7 +284,9 @@ function destroyEnemy(state, index, award = true) {
     state.score += bonus;
     addFloater(state, foe.x, foe.y - 20, `CHAIN x${state.chain} +${bonus}`, '#ffab91', 14);
   }
-  if (state.chain >= CHAIN_MILESTONE && state.chain % CHAIN_MILESTONE === 0) {
+  // Milestone links pay a flat bonus on top of the per-link one.
+  const milestone = state.chain >= CHAIN_MILESTONE && state.chain % CHAIN_MILESTONE === 0;
+  if (milestone) {
     state.score += CHAIN_MILESTONE_BONUS;
     state.sfx.chainMilestone();
     addFloater(state, foe.x, foe.y - 40, `CHAIN x${state.chain}! +${CHAIN_MILESTONE_BONUS}`, '#ffd54a', 18);
@@ -467,11 +473,12 @@ function updateHostiles(state, dt) {
       weave = Math.sin(t * 3.2 + foe.seed) * 1.5;
       pace *= 0.8 + 0.35 * Math.sin(t * 2.1 + foe.seed);
     } else if (foe.kind === 'splitter') {
-      // A cracked ember rocks side to side and throbs as it closes in.
+      // A cracked ember rocks side to side and throbs as it closes in,
+      // telegraphing that it is about to break apart.
       weave = Math.sin(t * 1.2 + foe.seed) * 0.55;
       pace *= 0.9 + 0.2 * Math.sin(t * 2.6 + foe.seed);
     } else if (foe.kind === 'splinter') {
-      // Fresh splinters zigzag hard — fast, small, and hard to track.
+      // Fresh splinters zigzag hard - fast, small, and hard to track.
       weave = Math.sin(t * 7 + foe.seed) * 1.6 * foe.wobble;
     }
     foe.vx = (towardX - towardY * weave) * pace;
@@ -638,6 +645,7 @@ function updateChain(state, dt) {
   state.chainTimer -= dt;
   if (state.chainTimer <= 0) {
     state.chainTimer = 0;
+    // A streak worth remembering says so before it resets.
     if (state.chain >= 3) {
       addFloater(state, state.player.x, state.player.y - 30, `CHAIN x${state.chain} LOST`, '#9aa3c0', 13);
     }

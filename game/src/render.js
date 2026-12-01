@@ -165,17 +165,17 @@ function paintHostile(ctx, kind, x, y, r, time, seed, hitFlash) {
   } else if (def.shape === 'split') {
     // A splitter: two lobes pulling apart, a bright crack down the seam.
     // The lobes breathe apart as the ember throbs, hinting it will break.
-    const gap = r * 0.10 + Math.abs(Math.sin(time * 2.6 + seed)) * r * 0.08;
+    const lobeGap = r * 0.10 + Math.abs(Math.sin(time * 2.6 + seed)) * r * 0.08;
     const lobe = r * 0.72;
     ctx.fillStyle = shade;
     ctx.beginPath();
-    ctx.arc(-gap, 0, lobe, 0, Math.PI * 2);
-    ctx.arc(gap, 0, lobe, 0, Math.PI * 2);
+    ctx.arc(-lobeGap, 0, lobe, 0, Math.PI * 2);
+    ctx.arc(lobeGap, 0, lobe, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = main;
     ctx.beginPath();
-    ctx.arc(-gap, 0, lobe * 0.78, 0, Math.PI * 2);
-    ctx.arc(gap, 0, lobe * 0.78, 0, Math.PI * 2);
+    ctx.arc(-lobeGap, 0, lobe * 0.78, 0, Math.PI * 2);
+    ctx.arc(lobeGap, 0, lobe * 0.78, 0, Math.PI * 2);
     ctx.fill();
     // The glowing seam between the lobes.
     ctx.strokeStyle = '#fff3c4';
@@ -187,11 +187,13 @@ function paintHostile(ctx, kind, x, y, r, time, seed, hitFlash) {
     // One ember eye in each lobe.
     ctx.fillStyle = '#fffde7';
     ctx.beginPath();
-    ctx.arc(-gap, -lobe * 0.2, r * 0.12, 0, Math.PI * 2);
-    ctx.arc(gap, -lobe * 0.2, r * 0.12, 0, Math.PI * 2);
+    ctx.arc(-lobeGap, -lobe * 0.2, r * 0.12, 0, Math.PI * 2);
+    ctx.arc(lobeGap, -lobe * 0.2, r * 0.12, 0, Math.PI * 2);
     ctx.fill();
   } else if (def.shape === 'splinter') {
     // A splinter: a slim amber shard, pointing at the Core like a dart.
+    // It turns with its own heading, so it reads as a fragment flying
+    // off the splitter it hatched from rather than a second dart.
     ctx.rotate(Math.atan2(CORE.y - y, CORE.x - x));
     ctx.fillStyle = shade;
     ctx.beginPath();
@@ -374,6 +376,7 @@ function paintHud(ctx, state) {
   // Kill chain, under the surge line: the link count, a bar draining
   // over the window, and the bonus the next chained kill would pay.
   // It only shows while a chain is live, so a cold start stays clean.
+  // The colour warms up once the chain reaches milestone territory.
   if (state.chain >= 2 && state.chainTimer > 0) {
     const chainBonus = chainBonusFor(state.chain + 1);
     ctx.fillStyle = state.chain >= 5 ? '#ffd54a' : '#ffab91';
@@ -503,6 +506,7 @@ function paintGameOver(ctx, state) {
   ctx.fillStyle = '#ffcc80';
   ctx.font = textFont('bold', 19);
   ctx.fillText(`WAVE ${state.wave}   ·   ${state.kills} KILLS   ·   BEST ${state.best}`, VIEW.w / 2, 306);
+  // The run's best streak, when the player ever chained one together.
   if (state.bestChain >= 2) {
     ctx.fillStyle = '#ffab91';
     ctx.font = textFont('bold', 16);

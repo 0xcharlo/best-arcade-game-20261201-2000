@@ -75,8 +75,8 @@ const ENEMY_ROWS = [
   ['dart',     10,  1,  128,    5,       25,   '#ff4d6d', '#a3132f', 'dart'],
   ['bulwark',  24,  3,   30,    1.5,     50,   '#b388ff', '#5e35b1', 'hex'],
   ['flare',    11,  1,  168,    6,      100,   '#ffd54a', '#b8860b', 'star'],
-  ['splitter', 20,  2,   44,    2.5,     40,   '#ff8a65', '#bf360c', 'split'],
-  ['splinter',  9,  1,   165,    6,       15,   '#ffb74d', '#e65100', 'splinter'],
+  ['splitter', 20,  2,   44,    2.5,     40,   '#ff8a65', '#bf360c', 'split'], // breaks into 2 splinters
+  ['splinter',  9,  1,   165,    6,       15,   '#ffb74d', '#e65100', 'splinter'], // hatches only from a splitter
 ];
 
 export const ENEMIES = {};
@@ -108,9 +108,12 @@ const MIX_TIERS = [
   { at: 4, flare: 0.08, cinder: 0.48 },
   { at: 6, dart: 0.30, bulwark: 0.16, flare: 0.10, splitter: 0.12, cinder: 0.32 },
 ];
+// Every tier above keeps the weights summing to 1: a tier that adds a kind
+// steals the same share back from the plain cinders.
 
 export function waveKindWeights(wave) {
-  // Splinters never roll from a wave — they only hatch from splitters.
+  // Splinters never roll from a wave - they only hatch from splitters,
+  // so their weight stays 0 here and the wave roll can never pick them.
   const weights = { cinder: 1, dart: 0, bulwark: 0, flare: 0, splitter: 0, splinter: 0 };
   for (const tier of MIX_TIERS) {
     if (wave < tier.at) continue;
