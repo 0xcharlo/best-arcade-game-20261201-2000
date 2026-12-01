@@ -12,7 +12,7 @@ EMBER CORE — an original arcade game that plays offline in a desktop browser f
 node serve.ts   # then open http://localhost:8080
 ```
 
-No build step, no network requests: `game/index.html` and its modules are the whole game.
+No build step, no network requests: `game/index.html` and its modules are the whole game. Every frame is a pure function of the world state and game time, so the `?shot=` scenes render identically on every run.
 
 ## How to play
 

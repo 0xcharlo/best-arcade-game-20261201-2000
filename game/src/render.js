@@ -189,11 +189,13 @@ function drawPlayer(ctx, state) {
   ctx.save();
   ctx.translate(p.x, p.y);
   ctx.rotate(p.aim);
-  // Thruster glow.
+  // Thruster glow. Its flicker is a pure function of game time, so a frame
+  // is reproducible from the world state alone (no Math.random in the
+  // render path).
   ctx.fillStyle = 'rgba(77, 208, 225, 0.35)';
   ctx.beginPath();
   ctx.moveTo(-10, -5);
-  ctx.lineTo(-20 - Math.random() * 6, 0);
+  ctx.lineTo(-23 - 3 * Math.sin(state.time * 43 + 1.3), 0);
   ctx.lineTo(-10, 5);
   ctx.closePath();
   ctx.fill();
@@ -401,7 +403,12 @@ function drawPaused(ctx) {
 export function drawGame(ctx, state) {
   ctx.save();
   if (state.shake > 0.2) {
-    ctx.translate((Math.random() - 0.5) * state.shake, (Math.random() - 0.5) * state.shake);
+    // Deterministic shake: a pure function of game time, so the same world
+    // state always renders the same frame.
+    ctx.translate(
+      Math.sin(state.time * 127.1) * state.shake * 0.5,
+      Math.cos(state.time * 149.7) * state.shake * 0.5,
+    );
   }
   drawBackground(ctx, state);
   drawCore(ctx, state);
