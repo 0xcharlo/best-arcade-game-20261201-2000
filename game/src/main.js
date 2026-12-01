@@ -1,11 +1,12 @@
-// EMBER CORE — boot and frame loop. One job: own the canvas, the input and
-// the sound bank, run the world one frame at a time, and handle the menus
-// (title, pause, game over). The world owns the rules; the renderer owns
-// the pixels.
+// ── EMBER CORE · boot and frame loop ───────────────────────────────────────
+// Owns the canvas, the input and the sound bank; runs the world one frame
+// at a time; handles the menus (title, pause, game over). The world owns
+// the rules, the renderer owns the pixels, this file only wires them up.
 //
 // Screenshot mode: ?shot=start|play|surge|end&seed=N stages a scene with
-// the game's own actions (see shots.js), renders it, and sets
+// the game's own actions (see shots.js), renders it once, and sets
 // window.__shotReady so a capture driver knows the frame is real.
+
 import { VIEW } from './config.js';
 import { createSoundBank } from './audio.js';
 import { createInput } from './input.js';
@@ -15,62 +16,73 @@ import { createWorld, startGame, stepWorld } from './world.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
-const params = new URLSearchParams(window.location.search);
-const shotName = params.get('shot');
-const seed = Number(params.get('seed') ?? (Date.now() % 100000));
+
+const query = new URLSearchParams(window.location.search);
+const shotName = query.get('shot');
+const seed = Number(query.get('seed') ?? (Date.now() % 100000));
 
 const sfx = createSoundBank();
 const input = createInput(canvas);
-const state = shotName ? buildShotWorld(shotName, seed) : createWorld(seed, sfx);
 
-// Unlock audio on the first gesture, wherever it happens.
-const unlock = () => sfx.unlock();
-window.addEventListener('keydown', unlock, { once: true });
-window.addEventListener('mousedown', unlock, { once: true });
+// In shot mode the world is staged once by shots.js and then held still,
+// so no hostile can walk into the Core (and no banner can fade) between
+// staging and the shutter. A live game steps every frame instead.
+const staged = Boolean(shotName);
+const state = staged ? buildShotWorld(shotName, seed) : createWorld(seed, sfx);
 
-let last = performance.now();
-let prevMouseDown = false;
-// In shot mode the staged frame is the capture: the world is built once by
-// shots.js and then held still, so no hostile can walk into the Core (or a
-// banner fade) between staging and the shutter.
-const frozen = Boolean(shotName);
+// Audio stays locked until the first gesture, wherever it happens.
+const unlockAudio = () => sfx.unlock();
+window.addEventListener('keydown', unlockAudio, { once: true });
+window.addEventListener('mousedown', unlockAudio, { once: true });
 
-function handleMenus() {
-  const pressed = input.pressed;
-  if (pressed.has('KeyM')) sfx.toggleMute();
+let wasMouseDown = false;
+let lastTick = performance.now();
+
+// ── Menus ──────────────────────────────────────────────────────────────────
+// Edge presses only: `pressed` is cleared after every frame, so holding a
+// key can never double-trigger a transition.
+function runMenus() {
+  const tapped = input.pressed;
+  if (tapped.has('KeyM')) sfx.toggleMute();
+
   if (state.screen === 'title') {
-    if (pressed.has('Enter') || pressed.has('Space') || (input.mouseDown && !prevMouseDown)) {
-      startGame(state);
-    }
+    const go = tapped.has('Enter') || tapped.has('Space');
+    const clicked = input.mouseDown && !wasMouseDown;
+    if (go || clicked) startGame(state);
   } else if (state.screen === 'play') {
-    if (pressed.has('KeyP') || pressed.has('Escape')) state.screen = 'paused';
+    if (tapped.has('KeyP') || tapped.has('Escape')) state.screen = 'paused';
   } else if (state.screen === 'paused') {
-    if (pressed.has('KeyP') || pressed.has('Enter') || pressed.has('Escape')) state.screen = 'play';
-  } else if (state.screen === 'over') {
-    if (pressed.has('KeyR') || pressed.has('Enter') || (input.mouseDown && !prevMouseDown)) {
-      startGame(state);
+    if (tapped.has('KeyP') || tapped.has('Enter') || tapped.has('Escape')) {
+      state.screen = 'play';
     }
+  } else if (state.screen === 'over') {
+    const again = tapped.has('KeyR') || tapped.has('Enter');
+    const clicked = input.mouseDown && !wasMouseDown;
+    if (again || clicked) startGame(state);
   }
-  prevMouseDown = input.mouseDown;
+  wasMouseDown = input.mouseDown;
 }
 
-function frame(now) {
-  const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
-  last = now;
-  handleMenus();
-  if (!frozen) stepWorld(state, dt, input);
+// One frame: advance the clock, run the menus, step the world (unless the
+// frame is a staged screenshot), draw, and clear the edge presses.
+function tick(now) {
+  const dt = Math.min(0.05, Math.max(0, (now - lastTick) / 1000));
+  lastTick = now;
+  runMenus();
+  if (!staged) stepWorld(state, dt, input);
   drawGame(ctx, state);
   input.endFrame();
-  requestAnimationFrame(frame);
+  requestAnimationFrame(tick);
 }
 
-requestAnimationFrame(frame);
+requestAnimationFrame(tick);
 
 // Exposed for play-testing and for the screenshot driver.
 window.__game = { state, input, sfx };
-if (shotName) {
-  // One synchronous render so the staged frame is on the canvas before
-  // the driver even asks; the loop keeps it alive after that.
+
+if (staged) {
+  // One synchronous render so the staged frame is already on the canvas
+  // before the driver even asks; the loop keeps it alive after that.
   drawGame(ctx, state);
   window.__shotReady = true;
 }

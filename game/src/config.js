@@ -1,9 +1,17 @@
-// EMBER CORE — tuning, palette and enemy definitions. One job: every number
-// the game plays by lives here, so balance changes never touch the logic.
+// ── EMBER CORE · tuning ────────────────────────────────────────────────────
+// Every number the game plays by. Balance lives here and nowhere else: the
+// simulation only reads these values, it never hard-codes its own.
+//
+// The arena is a fixed 1280×480 stage. The Core sits dead centre; the
+// Warden starts left of it and the hostiles walk in from the edges.
+
 export const VIEW = { w: 1280, h: 480 };
 
 export const CORE = { x: 640, y: 240, r: 26 };
 
+// The Warden (player ship). `accel` is the thrust, `speed` the cap; the
+// ship eases toward a stop when no key is held. `surgeCooldown` is the
+// fire interval while the Surge power-up is live.
 export const PLAYER = {
   r: 12,
   speed: 350,
@@ -17,30 +25,58 @@ export const PLAYER = {
   stunTime: 0.5,
 };
 
+// Shields are the Core's lives. A hostile that reaches the Core burns one.
+// Mend can top them back up, never past the cap.
 export const SHIELDS_START = 3;
 export const SHIELDS_MAX = 5;
 
-// Combo: every 8 kills without a Core hit raises the multiplier, up to x5.
+// Combo: each kill (and each ember caught) adds one. Every COMBO_STEP
+// steps the score multiplier up by one, capped at COMBO_MAX. Any Core
+// hit resets the combo to zero.
 export const COMBO_STEP = 8;
 export const COMBO_MAX = 5;
 
+// Ember shards: dropped by fallen hostiles, worth a few points each and
+// worth one combo step. They drift down, get magnetised toward the
+// Warden when close, and fade after `life` seconds.
 export const SHARD = { r: 7, value: 5, life: 3.5, magnetR: 110, collectR: 24 };
+
+// Power-ups float down slowly and stay on the field for `life` seconds.
 export const POWERUP = { r: 13, life: 9, collectR: 26 };
 
-// kind: radius, hp, base speed, speed gained per wave, score, colour, shape.
-export const ENEMIES = {
-  cinder: { r: 14, hp: 1, speed: 52, perWave: 3.5, score: 10, color: '#ff7a3c', dark: '#c33d12', shape: 'rock' },
-  dart: { r: 10, hp: 1, speed: 128, perWave: 5, score: 25, color: '#ff4d6d', dark: '#a3132f', shape: 'dart' },
-  bulwark: { r: 24, hp: 3, speed: 30, perWave: 1.5, score: 50, color: '#b388ff', dark: '#5e35b1', shape: 'hex' },
-  flare: { r: 11, hp: 1, speed: 168, perWave: 6, score: 100, color: '#ffd54a', dark: '#b8860b', shape: 'star' },
-};
+// How long the Surge power-up's rapid fire lasts once caught.
+export const SURGE_SECONDS = 8;
 
-// Wave N fields 6 + 4N hostiles; the mix gets meaner as waves climb.
+// ── Hostiles ───────────────────────────────────────────────────────────────
+// One row per kind: radius, hit points, base speed, extra speed per wave,
+// points, palette, and the shape the renderer draws.
+//
+//   cinder  — the bulk of every wave. Slow, shambling rock.
+//   dart    — fast, weaves side to side, worth more.
+//   bulwark — big hexagonal tank, three hits, drops power-ups.
+//   flare   — a rare golden star, very fast and worth a hundred.
+const ENEMY_ROWS = [
+  // kind,      r,  hp, speed, perWave, score, colour,   dark,      shape
+  ['cinder',   14,  1,   52,    3.5,     10,   '#ff7a3c', '#c33d12', 'rock'],
+  ['dart',     10,  1,  128,    5,       25,   '#ff4d6d', '#a3132f', 'dart'],
+  ['bulwark',  24,  3,   30,    1.5,     50,   '#b388ff', '#5e35b1', 'hex'],
+  ['flare',    11,  1,  168,    6,      100,   '#ffd54a', '#b8860b', 'star'],
+];
+
+export const ENEMIES = {};
+for (const [kind, r, hp, speed, perWave, score, color, dark, shape] of ENEMY_ROWS) {
+  ENEMIES[kind] = { r, hp, speed, perWave, score, color, dark, shape };
+}
+
+// ── Waves ──────────────────────────────────────────────────────────────────
+// Wave N fields 6 + 4N hostiles, spawned faster as the waves climb. Clearing
+// a wave pays 50 × N points and the next wave starts after a short breather.
 export function waveBudget(wave) {
   return 6 + wave * 4;
 }
 
 export function waveSpawnInterval(wave) {
+  // 0.98s on wave 1, tightening by 0.07s a wave, never below 0.32s.
   return Math.max(0.32, 1.05 - wave * 0.07);
 }
 
@@ -48,23 +84,36 @@ export function waveClearBonus(wave) {
   return 50 * wave;
 }
 
-// Weighted pick of the next hostile kind for a wave (weights sum to 1).
+// Which kinds may appear, and how often. Each tier unlocks a nastier kind
+// and steals share from the plain cinders. Weights always sum to 1.
+const MIX_TIERS = [
+  { at: 2, dart: 0.22, cinder: 0.78 },
+  { at: 3, bulwark: 0.12, cinder: 0.66 },
+  { at: 4, flare: 0.08, cinder: 0.58 },
+  { at: 6, dart: 0.30, bulwark: 0.16, flare: 0.10, cinder: 0.44 },
+];
+
 export function waveKindWeights(wave) {
-  const w = { cinder: 1, dart: 0, bulwark: 0, flare: 0 };
-  if (wave >= 2) { w.dart = 0.22; w.cinder = 0.78; }
-  if (wave >= 3) { w.bulwark = 0.12; w.cinder = 0.66; }
-  if (wave >= 4) { w.flare = 0.08; w.cinder = 0.58; }
-  if (wave >= 6) { w.dart = 0.3; w.bulwark = 0.16; w.flare = 0.1; w.cinder = 0.44; }
-  return w;
+  const weights = { cinder: 1, dart: 0, bulwark: 0, flare: 0 };
+  for (const tier of MIX_TIERS) {
+    if (wave < tier.at) continue;
+    for (const [kind, share] of Object.entries(tier)) {
+      if (kind !== 'at') weights[kind] = share;
+    }
+  }
+  return weights;
 }
 
+// ── Power-ups ──────────────────────────────────────────────────────────────
 export const POWERUP_TYPES = ['surge', 'nova', 'mend'];
+
 export const POWERUP_STYLE = {
   surge: { label: 'SURGE', color: '#4dd0e1', text: 'RAPID FIRE!' },
   nova: { label: 'NOVA', color: '#ffd54a', text: 'NOVA BLAST!' },
   mend: { label: 'MEND', color: '#69f0ae', text: '+1 SHIELD' },
 };
 
+// ── Palette ────────────────────────────────────────────────────────────────
 export const COLORS = {
   bgTop: '#0b1026',
   bgBottom: '#1a0b2e',
