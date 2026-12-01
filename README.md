@@ -24,6 +24,8 @@ No build step, no network requests: `game/index.html` and its modules are the wh
 ## Rules
 
 - Cinders, Darts, Bulwarks and golden Flares drift in from the edges, hunting the Core at the centre. Shoot them down before they touch it.
+- Splitters (from wave 3) are cracked embers with two hit points: kill one and it breaks into two fast Splinters that dart for the Core. A split is a risk and a chance — two extra kills, but two extra threats.
+- Kills chained within 1.5 seconds of each other build a kill chain: every chained kill pays a growing bonus (+5 per link, up to +75), and every 5th link pays a +25 milestone bonus. The chain meter under the score shows the streak and its remaining window; a Core hit or a gap in the killing breaks it.
 - Every Cinder that reaches the Core burns away one of its shields. Lose the last shield and the light goes out.
 - Kills build a combo: the longer you go without a Core hit, the bigger your multiplier (up to x5). Fallen embers are worth points too — but they fade fast, so grab them or keep shooting.
 - Each wave is bigger and faster than the last. Clearing a wave pays a bonus. Bulwarks and Flares sometimes drop Surge (rapid fire), Nova (clears the screen) or Mend (+1 shield).

@@ -10,7 +10,8 @@
 // its orbiting hostiles moving, the game-over screen keeps its particles).
 
 import {
-  COLORS, COMBO_MAX, COMBO_STEP, CORE, ENEMIES, PLAYER, POWERUP,
+  CHAIN_BONUS, CHAIN_BONUS_MAX, CHAIN_MILESTONE, CHAIN_MILESTONE_BONUS,
+  CHAIN_WINDOW, COLORS, COMBO_MAX, COMBO_STEP, CORE, ENEMIES, PLAYER, POWERUP,
   POWERUP_TYPES, SHARD, SHIELDS_MAX, SHIELDS_START, SURGE_SECONDS, VIEW,
   waveBudget, waveClearBonus, waveKindWeights, waveSpawnInterval,
 } from './config.js';
@@ -72,6 +73,9 @@ export function createWorld(seed, sfx) {
     score: 0,
     best: 0,
     combo: 0,
+    chain: 0,
+    chainTimer: 0,
+    bestChain: 0,
     kills: 0,
     shields: SHIELDS_START,
     wave: 1,
@@ -98,6 +102,12 @@ export function createWorld(seed, sfx) {
 /** The current score multiplier: +1 per COMBO_STEP combo, capped. */
 export function comboMultiplier(state) {
   return Math.min(COMBO_MAX, 1 + Math.floor(state.combo / COMBO_STEP));
+}
+
+/** Bonus points for a chained kill: CHAIN_BONUS per link, capped. */
+export function chainBonusFor(chain) {
+  if (chain < 2) return 0;
+  return Math.min(CHAIN_BONUS_MAX, CHAIN_BONUS * (chain - 1));
 }
 
 /** Add `base` points times the combo multiplier, with a floating label. */
@@ -140,6 +150,9 @@ export function startGame(state) {
   state.screen = 'play';
   state.score = 0;
   state.combo = 0;
+  state.chain = 0;
+  state.chainTimer = 0;
+  state.bestChain = 0;
   state.kills = 0;
   state.shields = SHIELDS_START;
   state.wave = 1;
@@ -205,6 +218,20 @@ function spawnNextHostile(state) {
   spawnEnemyAt(state, state.rng.weighted(waveKindWeights(state.wave)));
 }
 
+/** A splitter breaks apart: two splinters hatch at its sides and dart
+ *  for the Core at once. They are real hostiles — they count for the wave
+ *  clear and can be shot down for points, same as any other kind. The
+ *  offsets are fixed, so the split is the same for a given world state. */
+export function spawnSplinters(state, x, y) {
+  const offsets = [-18, 18];
+  for (const dx of offsets) {
+    spawnEnemyAt(state, 'splinter', x + dx, y);
+  }
+  state.sfx.split();
+  explode(state, x, y, ENEMIES.splitter.color, 14, 220);
+  addFloater(state, x, y - 26, 'SPLIT!', '#ff8a65', 16);
+}
+
 /** Drop one ember shard that drifts down and can be caught. */
 export function spawnShard(state, x, y) {
   state.shards.push({
@@ -239,6 +266,29 @@ function destroyEnemy(state, index, award = true) {
 
   state.kills += 1;
   state.combo += 1;
+
+  // Link the kill into the chain: a kill inside the window extends it,
+  // a kill after a gap starts a fresh one. Chained kills pay a bonus
+  // that grows with the chain, and every CHAIN_MILESTONE links pay a
+  // flat milestone bonus on top of it.
+  if (state.chainTimer > 0) state.chain += 1;
+  else state.chain = 1;
+  state.chainTimer = CHAIN_WINDOW;
+  state.bestChain = Math.max(state.bestChain, state.chain);
+  const bonus = chainBonusFor(state.chain);
+  if (bonus > 0) {
+    state.score += bonus;
+    addFloater(state, foe.x, foe.y - 20, `CHAIN x${state.chain} +${bonus}`, '#ffab91', 14);
+  }
+  if (state.chain >= CHAIN_MILESTONE && state.chain % CHAIN_MILESTONE === 0) {
+    state.score += CHAIN_MILESTONE_BONUS;
+    state.sfx.chainMilestone();
+    addFloater(state, foe.x, foe.y - 40, `CHAIN x${state.chain}! +${CHAIN_MILESTONE_BONUS}`, '#ffd54a', 18);
+  }
+
+  // A splitter does not die quietly: it breaks into two splinters.
+  if (foe.kind === 'splitter') spawnSplinters(state, foe.x, foe.y);
+
   awardPoints(state, def.score, foe.x, foe.y);
   state.sfx.enemyDie();
 
@@ -282,6 +332,8 @@ function coreImpact(state, index) {
   explode(state, foe.x, foe.y, '#ff5252', 22, 260);
   state.shields -= 1;
   state.combo = 0;
+  state.chain = 0;
+  state.chainTimer = 0;
   state.shake = 16;
   state.flash = 0.55;
   state.sfx.coreHit();
@@ -414,6 +466,13 @@ function updateHostiles(state, dt) {
     else if (foe.kind === 'flare') {
       weave = Math.sin(t * 3.2 + foe.seed) * 1.5;
       pace *= 0.8 + 0.35 * Math.sin(t * 2.1 + foe.seed);
+    } else if (foe.kind === 'splitter') {
+      // A cracked ember rocks side to side and throbs as it closes in.
+      weave = Math.sin(t * 1.2 + foe.seed) * 0.55;
+      pace *= 0.9 + 0.2 * Math.sin(t * 2.6 + foe.seed);
+    } else if (foe.kind === 'splinter') {
+      // Fresh splinters zigzag hard — fast, small, and hard to track.
+      weave = Math.sin(t * 7 + foe.seed) * 1.6 * foe.wobble;
     }
     foe.vx = (towardX - towardY * weave) * pace;
     foe.vy = (towardY + towardX * weave) * pace;
@@ -572,6 +631,20 @@ function updateEffects(state, dt) {
   }
 }
 
+/** The chain ticks down once a frame; when the window lapses with no
+ *  kill, the chain breaks and the next kill starts a fresh one. */
+function updateChain(state, dt) {
+  if (state.chainTimer <= 0) return;
+  state.chainTimer -= dt;
+  if (state.chainTimer <= 0) {
+    state.chainTimer = 0;
+    if (state.chain >= 3) {
+      addFloater(state, state.player.x, state.player.y - 30, `CHAIN x${state.chain} LOST`, '#9aa3c0', 13);
+    }
+    state.chain = 0;
+  }
+}
+
 /** Spawning, wave clears and the breather between waves. */
 function updateWaves(state, dt) {
   if (state.betweenWaves > 0) {
@@ -626,5 +699,6 @@ export function stepWorld(state, dt, input) {
   if (state.screen !== 'play') return;
   updateShards(state, dt);
   updatePowerups(state, dt);
+  updateChain(state, dt);
   updateWaves(state, dt);
 }

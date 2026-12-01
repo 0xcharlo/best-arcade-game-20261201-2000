@@ -111,10 +111,14 @@ function shotPlay(state) {
   state.player.y = 280;
   state.score = 1240;
   state.combo = 12;
-  scatterHostiles(state, ['cinder', 'cinder', 'dart', 'cinder', 'bulwark', 'dart', 'cinder', 'flare', 'cinder', 'dart', 'cinder', 'dart']);
+  scatterHostiles(state, ['cinder', 'splitter', 'dart', 'cinder', 'bulwark', 'dart', 'cinder', 'flare', 'cinder', 'dart', 'cinder', 'dart']);
   spawnShard(state, 520, 200);
   spawnShard(state, 560, 320);
   playForward(state, 1.4);
+  // A live chain on the HUD, so the shot shows the streak meter at work.
+  state.chain = 4;
+  state.chainTimer = 1.2;
+  state.bestChain = 6;
   state.banner = null; // the HUD already shows the wave; keep the frame clean
 }
 
@@ -127,7 +131,7 @@ function shotSurge(state) {
   state.score = 4860;
   state.combo = 26;
   state.shields = 5;
-  scatterHostiles(state, ['cinder', 'dart', 'bulwark', 'cinder', 'dart', 'flare', 'cinder', 'dart', 'bulwark', 'cinder', 'dart', 'cinder']);
+  scatterHostiles(state, ['cinder', 'dart', 'bulwark', 'splitter', 'dart', 'flare', 'cinder', 'dart', 'bulwark', 'cinder', 'dart', 'cinder']);
   spawnShard(state, 500, 300);
   spawnShard(state, 700, 150);
   spawnShard(state, 620, 360);

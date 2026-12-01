@@ -104,6 +104,18 @@ export function createSoundBank() {
       noise({ dur: 0.18, vol: 0.22, freq: 900 });
       tone({ freq: 160, freqEnd: 45, type: 'sine', dur: 0.18, vol: 0.22 });
     },
+    // A splitter cracking open: a sharp snap, then two rising pings
+    // as the splinters hatch.
+    split() {
+      noise({ dur: 0.1, vol: 0.2, freq: 1800 });
+      tone({ freq: 520, freqEnd: 780, type: 'sine', dur: 0.1, vol: 0.14, when: 0.05 });
+      tone({ freq: 660, freqEnd: 990, type: 'sine', dur: 0.1, vol: 0.14, when: 0.12 });
+    },
+    // A chain milestone: a bright two-note chime, higher than a pickup.
+    chainMilestone() {
+      tone({ freq: 1047, type: 'sine', dur: 0.12, vol: 0.16 });
+      tone({ freq: 1568, type: 'sine', dur: 0.16, vol: 0.16, when: 0.08 });
+    },
     shard() {
       tone({ freq: 880, freqEnd: 1320, type: 'sine', dur: 0.09, vol: 0.14 });
     },
@@ -144,6 +156,7 @@ export function createSilentSoundBank() {
     unlock: noop, toggleMute: () => false, shoot: noop, enemyDie: noop,
     shard: noop, coreHit: noop, playerBump: noop, waveClear: noop,
     waveStart: noop, powerup: noop, nova: noop, gameOver: noop, start: noop,
+    split: noop, chainMilestone: noop,
     get muted() { return true; },
   };
 }

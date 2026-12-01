@@ -7,8 +7,8 @@
 // shakes come from sin/cos of `state.time`, never from Math.random, so the
 // same world state always renders the same frame.
 
-import { COLORS, COMBO_STEP, CORE, ENEMIES, PLAYER, POWERUP_STYLE, VIEW } from './config.js';
-import { comboMultiplier } from './world.js';
+import { CHAIN_WINDOW, COLORS, COMBO_STEP, CORE, ENEMIES, PLAYER, POWERUP_STYLE, VIEW } from './config.js';
+import { chainBonusFor, comboMultiplier } from './world.js';
 
 // One font family for the whole game, in a few weights and sizes.
 function textFont(weight, size) {
@@ -161,6 +161,57 @@ function paintHostile(ctx, kind, x, y, r, time, seed, hitFlash) {
     ctx.lineTo(-r * 0.3, 0);
     ctx.lineTo(-r * 0.6, r * 0.55);
     ctx.closePath();
+    ctx.fill();
+  } else if (def.shape === 'split') {
+    // A splitter: two lobes pulling apart, a bright crack down the seam.
+    // The lobes breathe apart as the ember throbs, hinting it will break.
+    const gap = r * 0.10 + Math.abs(Math.sin(time * 2.6 + seed)) * r * 0.08;
+    const lobe = r * 0.72;
+    ctx.fillStyle = shade;
+    ctx.beginPath();
+    ctx.arc(-gap, 0, lobe, 0, Math.PI * 2);
+    ctx.arc(gap, 0, lobe, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = main;
+    ctx.beginPath();
+    ctx.arc(-gap, 0, lobe * 0.78, 0, Math.PI * 2);
+    ctx.arc(gap, 0, lobe * 0.78, 0, Math.PI * 2);
+    ctx.fill();
+    // The glowing seam between the lobes.
+    ctx.strokeStyle = '#fff3c4';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, -lobe * 0.7);
+    ctx.lineTo(0, lobe * 0.7);
+    ctx.stroke();
+    // One ember eye in each lobe.
+    ctx.fillStyle = '#fffde7';
+    ctx.beginPath();
+    ctx.arc(-gap, -lobe * 0.2, r * 0.12, 0, Math.PI * 2);
+    ctx.arc(gap, -lobe * 0.2, r * 0.12, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (def.shape === 'splinter') {
+    // A splinter: a slim amber shard, pointing at the Core like a dart.
+    ctx.rotate(Math.atan2(CORE.y - y, CORE.x - x));
+    ctx.fillStyle = shade;
+    ctx.beginPath();
+    ctx.moveTo(r * 1.5, 0);
+    ctx.lineTo(-r * 0.8, -r * 0.7);
+    ctx.lineTo(-r * 0.4, 0);
+    ctx.lineTo(-r * 0.8, r * 0.7);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = main;
+    ctx.beginPath();
+    ctx.moveTo(r * 1.15, 0);
+    ctx.lineTo(-r * 0.55, -r * 0.42);
+    ctx.lineTo(-r * 0.25, 0);
+    ctx.lineTo(-r * 0.55, r * 0.42);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#fffde7';
+    ctx.beginPath();
+    ctx.arc(r * 0.3, 0, r * 0.18, 0, Math.PI * 2);
     ctx.fill();
   } else if (def.shape === 'hex') {
     // A rotating hexagon; a pale eye in the middle.
@@ -320,6 +371,22 @@ function paintHud(ctx, state) {
     ctx.fillText(`SURGE ${state.player.surge.toFixed(1)}s`, VIEW.w / 2, 102);
   }
 
+  // Kill chain, under the surge line: the link count, a bar draining
+  // over the window, and the bonus the next chained kill would pay.
+  // It only shows while a chain is live, so a cold start stays clean.
+  if (state.chain >= 2 && state.chainTimer > 0) {
+    const chainBonus = chainBonusFor(state.chain + 1);
+    ctx.fillStyle = state.chain >= 5 ? '#ffd54a' : '#ffab91';
+    ctx.font = textFont('bold', 14);
+    ctx.fillText(`CHAIN x${state.chain}  +${chainBonus} NEXT`, VIEW.w / 2, 122);
+    const barWidth = 90;
+    const fraction = Math.max(0, Math.min(1, state.chainTimer / CHAIN_WINDOW));
+    ctx.fillStyle = 'rgba(154, 163, 192, 0.35)';
+    ctx.fillRect(VIEW.w / 2 - barWidth / 2, 129, barWidth, 4);
+    ctx.fillStyle = '#ff8a65';
+    ctx.fillRect(VIEW.w / 2 - barWidth / 2, 129, barWidth * fraction, 4);
+  }
+
   // Wave, top-right, with the hostiles still to come.
   ctx.textAlign = 'right';
   ctx.fillStyle = COLORS.dim;
@@ -436,6 +503,11 @@ function paintGameOver(ctx, state) {
   ctx.fillStyle = '#ffcc80';
   ctx.font = textFont('bold', 19);
   ctx.fillText(`WAVE ${state.wave}   ·   ${state.kills} KILLS   ·   BEST ${state.best}`, VIEW.w / 2, 306);
+  if (state.bestChain >= 2) {
+    ctx.fillStyle = '#ffab91';
+    ctx.font = textFont('bold', 16);
+    ctx.fillText(`BEST CHAIN  x${state.bestChain}`, VIEW.w / 2, 334);
+  }
 
   const blink = 0.65 + 0.35 * Math.sin(state.time * 4);
   ctx.globalAlpha = blink;
@@ -566,7 +638,7 @@ export function drawGame(ctx, state) {
     if (foe.maxHp > 1 && foe.hp < foe.maxHp) {
       ctx.fillStyle = 'rgba(154, 163, 192, 0.4)';
       ctx.fillRect(foe.x - 16, foe.y - foe.r - 10, 32, 4);
-      ctx.fillStyle = '#b388ff';
+      ctx.fillStyle = ENEMIES[foe.kind].color;
       ctx.fillRect(foe.x - 16, foe.y - foe.r - 10, 32 * (foe.hp / foe.maxHp), 4);
     }
   }

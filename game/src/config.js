@@ -36,6 +36,17 @@ export const SHIELDS_MAX = 5;
 export const COMBO_STEP = 8;
 export const COMBO_MAX = 5;
 
+// Kill chain: kills landed within CHAIN_WINDOW seconds of each other
+// link into a chain. Each chained kill pays a growing bonus —
+// CHAIN_BONUS points per link, capped at CHAIN_BONUS_MAX — and every
+// CHAIN_MILESTONE links pay a flat milestone bonus on top. A Core hit
+// or a gap longer than the window breaks the chain.
+export const CHAIN_WINDOW = 1.5;
+export const CHAIN_BONUS = 5;
+export const CHAIN_BONUS_MAX = 75;
+export const CHAIN_MILESTONE = 5;
+export const CHAIN_MILESTONE_BONUS = 25;
+
 // Ember shards: dropped by fallen hostiles, worth a few points each and
 // worth one combo step. They drift down, get magnetised toward the
 // Warden when close, and fade after `life` seconds.
@@ -55,12 +66,17 @@ export const SURGE_SECONDS = 8;
 //   dart    — fast, weaves side to side, worth more.
 //   bulwark — big hexagonal tank, three hits, drops power-ups.
 //   flare   — a rare golden star, very fast and worth a hundred.
+//   splitter — a cracked ember that breaks into two splinters when killed.
+//   splinter — the fast, darting shard a splitter leaves behind; it never
+//              spawns from a wave, only from a splitter breaking apart.
 const ENEMY_ROWS = [
   // kind,      r,  hp, speed, perWave, score, colour,   dark,      shape
   ['cinder',   14,  1,   52,    3.5,     10,   '#ff7a3c', '#c33d12', 'rock'],
   ['dart',     10,  1,  128,    5,       25,   '#ff4d6d', '#a3132f', 'dart'],
   ['bulwark',  24,  3,   30,    1.5,     50,   '#b388ff', '#5e35b1', 'hex'],
   ['flare',    11,  1,  168,    6,      100,   '#ffd54a', '#b8860b', 'star'],
+  ['splitter', 20,  2,   44,    2.5,     40,   '#ff8a65', '#bf360c', 'split'],
+  ['splinter',  9,  1,   165,    6,       15,   '#ffb74d', '#e65100', 'splinter'],
 ];
 
 export const ENEMIES = {};
@@ -88,13 +104,14 @@ export function waveClearBonus(wave) {
 // and steals share from the plain cinders. Weights always sum to 1.
 const MIX_TIERS = [
   { at: 2, dart: 0.22, cinder: 0.78 },
-  { at: 3, bulwark: 0.12, cinder: 0.66 },
-  { at: 4, flare: 0.08, cinder: 0.58 },
-  { at: 6, dart: 0.30, bulwark: 0.16, flare: 0.10, cinder: 0.44 },
+  { at: 3, bulwark: 0.12, splitter: 0.10, cinder: 0.56 },
+  { at: 4, flare: 0.08, cinder: 0.48 },
+  { at: 6, dart: 0.30, bulwark: 0.16, flare: 0.10, splitter: 0.12, cinder: 0.32 },
 ];
 
 export function waveKindWeights(wave) {
-  const weights = { cinder: 1, dart: 0, bulwark: 0, flare: 0 };
+  // Splinters never roll from a wave — they only hatch from splitters.
+  const weights = { cinder: 1, dart: 0, bulwark: 0, flare: 0, splitter: 0, splinter: 0 };
   for (const tier of MIX_TIERS) {
     if (wave < tier.at) continue;
     for (const [kind, share] of Object.entries(tier)) {
